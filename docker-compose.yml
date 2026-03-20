@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6
+    container_name: studyhelper-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - studyhelper-net
+    ports:
+      - "27017:27017"   # для отладки (можно убрать в продакшне)
+
+  redis:
+    image: redis:7-alpine
+    container_name: studyhelper-redis
+    restart: unless-stopped
+    networks:
+      - studyhelper-net
+    ports:
+      - "6379:6379"     # для отладки
+
+  api:
+    build: ./backend
+    container_name: studyhelper-api
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://mongodb:27017/studyhelper
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=${JWT_SECRET}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - studyhelper-net
+    # Переопределяем команду для запуска API
+    command: ["node", "dist/server.js"]
+
+  frontend:   # production-версия (nginx)
+    build: ./frontend
+    container_name: studyhelper-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    networks:
+      - studyhelper-net
+
+  frontend-dev:   # новый сервис для разработки
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: studyhelper-frontend-dev
+    ports:
+      - "5173:5173"   # порт Vite
+    volumes:
+      - ./frontend:/app          # монтируем исходники
+      - /app/node_modules         # не даём перезаписать node_modules из контейнера
+    environment:
+      - VITE_API_URL=http://localhost:5000   # если нужно
+    depends_on:
+      - api
+    networks:
+      - studyhelper-net
+
+volumes:
+  mongo-data:
+
+networks:
+  studyhelper-net:
+    driver: bridge
