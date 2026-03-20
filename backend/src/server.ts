@@ -1,10 +1,14 @@
 import express from 'express';
+import { connectDB } from './config/db';  // ← импорт
 
 const app = express();
 const port = process.env.PORT || 5000;
 
-app.get('/', (req, res) => {
-  res.send('API is running');
+// Подключение к БД
+connectDB();  // ← вызов до listen
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date() });
 });
 
 app.listen(port, () => {
